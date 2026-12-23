@@ -8,3 +8,7 @@ textColor = "#1d232b"
 borderColor = "#dde1e6"
 font = "'Segoe UI', 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif"
 baseRadius = "0.5rem"
+
+# 오른쪽 위의 Deploy 버튼과 개발자용 메뉴는 이 프로그램에서 쓸 일이 없어 숨깁니다.
+[client]
+toolbarMode = "minimal"

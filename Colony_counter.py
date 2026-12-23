@@ -15,22 +15,25 @@ import streamlit as st
 # 인터넷에 올린 앱은 메모리가 작으므로 넉넉하게 잡지 않습니다.
 CACHE_ENTRIES = 10
 
-POLARITIES = {"배지보다 밝음": "bright", "배지보다 어두움": "dark"}
-
 # 효모 콜로니용 기본 설정입니다. 검은 배경에서 찍은 실제 배지 사진에 맞춰 정했습니다.
 # 사이드바의 "기본값으로 되돌리기"가 이 값으로 돌려놓습니다.
 DEFAULTS = {
-    "polarity": "배지보다 밝음",
     "min_diameter_mm": 0.5,
     "brightness_percent": 35,
-    "split_depth": 15,
     "min_circularity": 0.35,
     "tntc_limit": 300,
-    "remove_marker": False,
     "edge_crop": 0.87,
-    "x_offset": 0,
-    "y_offset": 0,
 }
+
+# 화면에서 바꾸지 않는 값입니다. 실제 사진으로 시험했을 때 결과를 바꾸지 못하던 설정들이라 화면에서 뺐습니다.
+# 효모 콜로니는 검은 배경에서 배지보다 밝게 찍힙니다. 어두운 콜로니용 방식은 실제 사진에서 콜로니를 찾지 못했습니다.
+POLARITY = "bright"
+# 높이의 이 비율만큼 잘록해야 붙은 콜로니로 나눕니다. 울퉁불퉁한 덩어리는 어차피 한 번 더 과감하게 나누므로
+# 이 값을 바꿔도 결과가 거의 달라지지 않습니다.
+SPLIT_DEPTH = 0.15
+# 분석 영역을 옮기지 않고, 펜 자국도 따로 빼지 않습니다. 펜 자국은 배지보다 어두워서 원래 세어지지 않습니다.
+REGION_OFFSET = (0, 0)
+REMOVE_MARKER = False
 
 # 콜로니 크기를 mm로 환산할 때 쓰는 접시 바깥지름입니다.
 DISH_MM = 90
@@ -848,16 +851,6 @@ def reset_settings():
     st.session_state.update(DEFAULTS)
 
 
-def move_region(dx, dy):
-    st.session_state.x_offset += dx
-    st.session_state.y_offset += dy
-
-
-def center_region():
-    st.session_state.x_offset = 0
-    st.session_state.y_offset = 0
-
-
 st.markdown('<div class="main-title">🧫 Auto Colony Counter</div>', unsafe_allow_html=True)
 st.markdown(
     '<div class="sub-title">효모 콜로니 자동 계수 · MADE BY 치현</div>',
@@ -866,10 +859,6 @@ st.markdown(
 
 with st.sidebar:
     st.header("설정")
-    st.radio(
-        "콜로니 밝기", list(POLARITIES), key="polarity", horizontal=True,
-        help="사진에서 콜로니가 배지보다 밝게 보이는지 어둡게 보이는지 고릅니다.",
-    )
     st.slider(
         "최소 콜로니 지름 (mm)", 0.1, 5.0, step=0.1, key="min_diameter_mm",
         help=f"이보다 작은 점은 세지 않습니다. 지름 {DISH_MM}mm 접시를 기준으로 환산합니다.",
@@ -882,8 +871,9 @@ with st.sidebar:
 
     with st.expander("고급 설정"):
         st.slider(
-            "붙은 콜로니 분리 (%)", 5, 45, key="split_depth",
-            help="낮추면 붙은 콜로니를 더 쉽게 나누고, 높이면 한 덩어리로 더 자주 둡니다.",
+            "분석 영역 크기", 0.70, 1.00, step=0.01, key="edge_crop",
+            help="찾아낸 접시에 대한 비율입니다. 결과 사진의 파란 선 안쪽만 셉니다. "
+                 "배지 가장자리의 콜로니까지 세려면 0.90–0.93으로 올립니다. 너무 올리면 접시 테두리의 반사가 세어집니다.",
         )
         st.slider(
             "최소 원형도", 0.1, 1.0, step=0.05, key="min_circularity",
@@ -893,29 +883,24 @@ with st.sidebar:
             "TNTC 기준 (개)", 50, 5000, step=50, key="tntc_limit",
             help="이 개수를 넘으면 TNTC로 표시합니다. 보통 계수 가능 범위는 30–300개입니다.",
         )
-        st.checkbox(
-            "네임펜 획 제외", key="remove_marker",
-            help="어둡거나 채도가 높은 픽셀 중 길게 이어진 획을 골라 제외합니다.",
-        )
-        st.slider(
-            "분석 영역 크기", 0.70, 1.00, step=0.01, key="edge_crop",
-            help="찾아낸 배지 테두리에 대한 비율입니다. 결과 사진의 파란 선이 분석 영역입니다.",
-        )
-
-        st.caption("분석 영역 위치 (10px씩 이동)")
-        _, up, _ = st.columns(3)
-        left, middle, right = st.columns(3)
-        _, down, _ = st.columns(3)
-        up.button("⬆", on_click=move_region, args=(0, -10), width="stretch")
-        left.button("⬅", on_click=move_region, args=(-10, 0), width="stretch")
-        middle.button("가운데", on_click=center_region, width="stretch")
-        right.button("➡", on_click=move_region, args=(10, 0), width="stretch")
-        down.button("⬇", on_click=move_region, args=(0, 10), width="stretch")
 
     st.button("기본값으로 되돌리기", on_click=reset_settings, width="stretch")
 
 settings = st.session_state
-region = (settings.edge_crop, settings.x_offset, settings.y_offset, settings.remove_marker)
+region = (settings.edge_crop, *REGION_OFFSET, REMOVE_MARKER)
+
+
+def count_colonies(file_bytes):
+    """지금 설정으로 한 장을 셉니다. (윤곽선 목록, 나눈 덩어리 수, 밝기가 고르지 않은지, 배지가 덮였는지)를 돌려줍니다."""
+    return detect_colonies(
+        file_bytes, region, settings.brightness_percent / 100, POLARITY,
+        settings.min_diameter_mm, SPLIT_DEPTH, settings.min_circularity,
+    )
+
+
+def prepared(file_bytes):
+    return preprocess_image(file_bytes, *region, POLARITY == "bright")
+
 
 uploaded_files = st.file_uploader(
     "효모 배지 사진을 올려 주세요 (JPG, PNG · 최대 10장)",
@@ -928,53 +913,46 @@ if uploaded_files:
         st.warning("처음 10장만 셉니다.")
         uploaded_files = uploaded_files[:10]
 
-    show_original = st.toggle("원본 사진 함께 보기")
     fix_by_hand = EDITOR_FILE.exists() and st.toggle(
         "직접 고치기",
         help="프로그램이 센 자리에 표시를 찍어 놓고, 놓친 콜로니를 클릭해 추가하거나 잘못 센 표시를 지웁니다.",
     )
 
 if uploaded_files and fix_by_hand:
-    polarity = POLARITIES[settings.polarity]
     counted = []
     with st.spinner("세는 중..."):
         for uploaded_file in uploaded_files:
             try:
                 file_bytes = uploaded_file.getvalue()
-                detections = detect_colonies(
-                    file_bytes, region, settings.brightness_percent / 100, polarity,
-                    settings.min_diameter_mm, settings.split_depth / 100, settings.min_circularity,
-                )[0]
-                original = preprocess_image(file_bytes, *region, polarity == "bright")[0]
+                detections = count_colonies(file_bytes)[0]
+                original = prepared(file_bytes)[0]
             except (ValueError, cv2.error) as error:
                 st.error(f"{uploaded_file.name}: {error}")
                 continue
             counted.append((uploaded_file.name, original, detections))
 
     if counted:
-        st.caption("설정을 바꾸거나 이 화면을 껐다 켜도 고친 내용은 남습니다. 고친 사진은 프로그램 결과로 덮어쓰지 않습니다.")
+        st.caption(
+            "고친 내용은 자동 저장되고, 고친 사진은 왼쪽 설정을 바꿔도 그대로 남습니다. "
+            "사진 위에서 마우스 휠을 굴리면 사진이 확대됩니다."
+        )
         st.iframe(editor_page(counted), height=EDITOR_HEIGHT)
 elif uploaded_files:
-    legend = "초록 = 센 콜로니 · 파랑 = 분석 영역 (배지가 없는 자리는 뺌)"
-    st.caption(legend + " · 노랑 = 제외한 펜 자국" if settings.remove_marker else legend)
     # 저장 버튼은 사진보다 위에 두되, 내용은 아래에서 다 센 뒤에 채웁니다.
     save_slot = st.empty()
+    show_original = st.toggle("원본 사진 함께 보기")
+    st.caption("초록 = 센 콜로니 · 파랑 = 분석 영역 (배지가 없는 자리는 뺌)")
     table_rows = []
-    columns = st.columns(3)
+    # 한두 장일 때 사진이 너무 작아지지 않도록 칸 수를 사진 수에 맞춥니다.
+    columns = st.columns(min(3, max(2, len(uploaded_files))))
 
     for index, uploaded_file in enumerate(uploaded_files):
-        with columns[index % 3]:
+        with columns[index % len(columns)]:
             with st.spinner(f"{uploaded_file.name} 분석 중..."):
                 try:
                     file_bytes = uploaded_file.getvalue()
-                    polarity = POLARITIES[settings.polarity]
-                    detections, split_count, uneven, overgrown = detect_colonies(
-                        file_bytes, region, settings.brightness_percent / 100, polarity,
-                        settings.min_diameter_mm, settings.split_depth / 100, settings.min_circularity,
-                    )
-                    original, _, dish, excluded, _, dish_found = preprocess_image(
-                        file_bytes, *region, polarity == "bright",
-                    )
+                    detections, split_count, uneven, overgrown = count_colonies(file_bytes)
+                    original, _, dish, excluded, _, dish_found = prepared(file_bytes)
                 except (ValueError, cv2.error) as error:
                     st.error(f"{uploaded_file.name}: {error}")
                     table_rows.append((uploaded_file.name, "", [f"세지 못함 · {error}"]))
@@ -1001,14 +979,12 @@ elif uploaded_files:
                     "⚠️ 배지 밝기가 고르지 않음 · 콜로니가 막처럼 퍼졌거나 매우 조밀하거나 "
                     "반사가 넓으면 카운트를 믿기 어려움"
                 )
-            if dish_found and not np.any(dish):
-                notes.append("⚠️ 분석 영역이 사진 밖에 있음 · 고급 설정에서 가운데로 돌려 주세요")
             if not dish_found:
                 notes.append("배지 테두리를 찾지 못해 사진 전체를 셌음")
             if split_count:
                 notes.append(f"붙은 덩어리 {split_count}곳을 나눠 셌음")
             if not detections and not overgrown:
-                notes.append("콜로니를 찾지 못함 · 사진에 콜로니가 보이면 콜로니 밝기 설정을 확인해 주세요")
+                notes.append("콜로니를 찾지 못함 · 사진에 콜로니가 보이면 콜로니 밝기 기준을 낮춰 보세요")
 
             for note in notes:
                 st.caption(note)

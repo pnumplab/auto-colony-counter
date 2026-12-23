@@ -111,9 +111,11 @@
     display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
     padding: 10px 16px; border-bottom: 1px solid var(--line); background: var(--bg);
   }
-  .count { font-size: 30px; font-weight: 700; font-variant-numeric: tabular-nums; min-width: 96px; line-height: 1.1; }
+  /* 개수와 사진 이름을 위아래로 두어, 버튼이 한 줄에 들어갈 자리를 남깁니다. */
+  .summary { flex: 1; min-width: 96px; }
+  .count { font-size: 30px; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.1; }
   .count small { font-size: 15px; font-weight: 400; color: var(--muted); margin-left: 4px; }
-  .title { flex: 1; min-width: 120px; color: var(--muted); font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .title { color: var(--muted); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .stage { position: relative; flex: 1; min-height: 0; background: var(--bg); }
   .has-photo .stage { background: var(--stage); }
   canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: crosshair; display: block; }
@@ -165,15 +167,17 @@
 
 <main>
   <div class="bar">
-    <div class="count"><span id="count">0</span><small>개</small></div>
-    <div class="title" id="title">사진을 열어 주세요</div>
+    <div class="summary">
+      <div class="count"><span id="count">0</span><small>개</small></div>
+      <div class="title" id="title">사진을 열어 주세요</div>
+    </div>
     <button id="reset" hidden disabled title="이 사진을 프로그램이 센 상태로 되돌립니다">처음 상태로</button>
     <button id="undo" disabled title="Ctrl+Z">되돌리기</button>
-    <button id="fit" disabled title="F">화면에 맞춤</button>
-    <button id="hide" disabled title="H를 누르고 있는 동안">표시 숨기기</button>
+    <button id="fit" disabled title="사진 전체가 보이게 합니다 (F)">전체 보기</button>
+    <button id="hide" disabled title="표시를 숨기거나 다시 보입니다 (H)">표시 숨기기</button>
     <button id="done" disabled title="Enter">다 셌음</button>
-    <button id="prev" disabled title="←">이전</button>
-    <button id="next" disabled title="→">다음</button>
+    <button id="prev" hidden disabled title="이전 사진 (←)">이전</button>
+    <button id="next" hidden disabled title="다음 사진 (→)">다음</button>
   </div>
   <div class="stage">
     <canvas id="canvas"></canvas>
@@ -188,7 +192,7 @@
           <div><b>누른 채 끌기</b><span>사진을 옮깁니다</span></div>
           <div><b>Ctrl + Z</b><span>방금 한 것을 되돌립니다</span></div>
           <div><b>← →</b><span>이전 · 다음 사진</span></div>
-          <div><b>H 누르고 있기</b><span>표시를 잠깐 숨깁니다</span></div>
+          <div><b>H</b><span>표시를 숨기거나 다시 보입니다</span></div>
         </div>
       </div>
     </div>
@@ -401,6 +405,9 @@ function refresh() {
   $("undo").disabled = !photo || !photo.history.length;
   $("reset").disabled = !photo || !photo.auto;
   for (const id of ["fit", "hide", "done"]) $(id).disabled = !photo;
+  $("hide").textContent = hidden ? "표시 보이기" : "표시 숨기기";
+  // 사진이 한 장이면 넘길 곳이 없으므로 이전 · 다음 버튼을 보이지 않습니다.
+  $("prev").hidden = $("next").hidden = photos.length < 2;
   $("prev").disabled = current <= 0;
   $("next").disabled = current < 0 || current >= photos.length - 1;
   $("done").textContent = photo && photo.done ? "다시 세기" : "다 셌음";
@@ -562,10 +569,10 @@ canvas.addEventListener("wheel", (event) => {
   zoomAt(event.clientX, event.clientY, Math.exp(-event.deltaY * 0.0015));
 }, { passive: false });
 
-function setHidden(value) {
-  if (hidden === value) return;
-  hidden = value;
-  draw();
+// 표시에 가려진 콜로니를 확인할 수 있도록 표시를 껐다 켭니다.
+function toggleHidden() {
+  hidden = !hidden;
+  refresh();
 }
 
 function toggleDone() {
@@ -585,8 +592,7 @@ $("fit").addEventListener("click", fit);
 $("done").addEventListener("click", toggleDone);
 $("prev").addEventListener("click", () => show(current - 1));
 $("next").addEventListener("click", () => show(current + 1));
-$("hide").addEventListener("pointerdown", () => setHidden(true));
-for (const type of ["pointerup", "pointerleave", "pointercancel"]) $("hide").addEventListener(type, () => setHidden(false));
+$("hide").addEventListener("click", toggleHidden);
 
 $("copy").addEventListener("click", async () => {
   const text = $("result").value;
@@ -657,11 +663,9 @@ window.addEventListener("keydown", (event) => {
   else if (event.key === "ArrowLeft") show(current - 1);
   else if (event.key === "ArrowRight") show(current + 1);
   else if (event.key.toLowerCase() === "f") fit();
-  else if (event.key.toLowerCase() === "h") setHidden(true);
+  else if (event.key.toLowerCase() === "h" && !event.repeat) toggleHidden();
   else if (event.key === "Enter" && event.target.tagName !== "BUTTON" && event.target.tagName !== "LI") toggleDone();
 });
-window.addEventListener("keyup", (event) => { if (event.key.toLowerCase() === "h") setHidden(false); });
-window.addEventListener("blur", () => setHidden(false));
 
 // 앱이 띄운 화면에서는 사진을 앱에서 올리므로 끌어다 놓기를 받지 않습니다.
 window.addEventListener("dragover", (event) => {
