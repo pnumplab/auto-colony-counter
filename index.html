@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Auto Colony Counter</title>
+<meta name="description" content="효모 배지 사진에서 콜로니를 자동으로 세는 프로그램">
+<link rel="icon" href="./콜로니카운터.ico">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@stlite/browser@1.14.0/build/stlite.css">
+<style>
+  /* 파이썬을 내려받아 켜는 동안 보이는 안내입니다. 앱이 뜨면 root가 이 위를 덮습니다. */
+  #loading {
+    position: fixed; inset: 0; display: grid; place-items: center; padding: 24px; text-align: center;
+    font: 16px/1.6 "Segoe UI", "Malgun Gothic", "Apple SD Gothic Neo", sans-serif; color: #5c6675; background: #fff;
+  }
+  #loading b { display: block; font-size: 20px; color: #1d232b; margin-bottom: 6px; }
+</style>
+</head>
+<body>
+<div id="loading"><div><b>Auto Colony Counter</b>프로그램을 불러오는 중입니다. 처음 열 때는 1분쯤 걸립니다.</div></div>
+<div id="root"></div>
+
+<!--
+  이 페이지는 서버 없이 브라우저 안에서 앱을 돌립니다(stlite). 올린 사진은 이 컴퓨터 밖으로 나가지 않습니다.
+  PC에 설치해서 쓰는 방법은 README.md에 있습니다.
+-->
+<script type="module">
+import { mount } from "https://cdn.jsdelivr.net/npm/@stlite/browser@1.14.0/build/stlite.js";
+
+mount({
+  entrypoint: "Colony_counter.py",
+  requirements: ["opencv-python", "numpy"],
+  files: {
+    "Colony_counter.py": { url: "./Colony_counter.py" },
+    "직접세기.html": { url: "./직접세기.html" },
+  },
+  // 색, 글꼴, 모서리는 .streamlit/config.toml, 직접세기.html과 같은 값입니다. 바꿀 때는 세 곳을 함께 바꿉니다.
+  streamlitConfig: {
+    "theme.base": "light",
+    "theme.primaryColor": "#1b7f4d",
+    "theme.backgroundColor": "#ffffff",
+    "theme.secondaryBackgroundColor": "#f3f5f7",
+    "theme.textColor": "#1d232b",
+    "theme.borderColor": "#dde1e6",
+    "theme.font": "'Segoe UI', 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif",
+    "theme.baseRadius": "0.5rem",
+    "client.toolbarMode": "viewer",
+  },
+}, document.getElementById("root"));
+</script>
+</body>
+</html>

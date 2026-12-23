@@ -4,6 +4,12 @@
 
 MADE BY 치현
 
+## 웹에서 바로 쓰기
+
+**https://pnumplab.github.io/auto-colony-counter/**
+
+설치 없이 주소만 열면 됩니다. 프로그램이 브라우저 안에서 돌기 때문에 올린 사진은 그 컴퓨터 밖으로 나가지 않습니다. 처음 열 때는 프로그램을 내려받느라 1분쯤 걸리고, 그다음부터는 빨리 열립니다.
+
 ## 할 수 있는 것
 
 - 배지 사진을 올리면 콜로니 수를 세고, 센 자리를 사진 위에 초록 테두리로 보여 줍니다. 한 번에 10장까지 올릴 수 있습니다.
@@ -13,17 +19,15 @@ MADE BY 치현
 - **직접 고치기**: 프로그램이 센 자리에 표시를 찍어 놓은 화면에서, 놓친 콜로니를 클릭해 추가하거나 잘못 센 표시를 지웁니다.
 - **결과표 저장**: 파일 이름, 콜로니 수, 참고 사항을 엑셀에서 열리는 표(CSV)로 저장합니다.
 
-## 준비
+## PC에 설치해서 쓰기
 
-Windows와 Python 3.10 이상이 필요합니다. Python은 [python.org](https://www.python.org/downloads/)에서 받을 수 있습니다.
+인터넷 없이 쓰거나 코드를 고쳐 쓰려면 PC에 설치합니다. Windows와 Python 3.10 이상이 필요합니다. Python은 [python.org](https://www.python.org/downloads/)에서 받을 수 있습니다.
 
 필요한 패키지(Streamlit, OpenCV, NumPy)는 처음 실행할 때 자동으로 설치됩니다. 직접 설치하려면 이 폴더에서 아래 명령을 실행합니다.
 
 ```
 python -m pip install -r requirements.txt
 ```
-
-## 실행
 
 ### 프로그램처럼 열기
 
@@ -91,6 +95,7 @@ python -m pip install -r requirements.txt
 |---|---|
 | `Colony_counter.py` | 프로그램 본체 |
 | `직접세기.html` | 클릭해서 세고 고치는 화면 |
+| `index.html` | 웹 주소로 열었을 때 프로그램을 브라우저 안에서 돌리는 페이지 |
 | `콜로니카운터.pyw` | 프로그램처럼 여는 실행기 |
 | `바로가기만들기.bat` | 바로가기를 만듭니다 |
 | `실행.bat` | 브라우저에서 엽니다 |
