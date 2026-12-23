@@ -11,8 +11,9 @@ import cv2
 import numpy as np
 import streamlit as st
 
-# 단계별 결과 캐시 크기입니다. 이미지 10장에 설정 두 벌 정도를 기억합니다.
-CACHE_ENTRIES = 20
+# 단계별 결과 캐시 크기입니다. 한 번에 올리는 10장을 기억합니다.
+# 인터넷에 올린 앱은 메모리가 작으므로 넉넉하게 잡지 않습니다.
+CACHE_ENTRIES = 10
 
 POLARITIES = {"배지보다 밝음": "bright", "배지보다 어두움": "dark"}
 
