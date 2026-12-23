@@ -1,0 +1,10 @@
+# 앱의 색, 글꼴, 모서리입니다. 직접세기.html의 맨 위 :root에 같은 값이 있으니 바꿀 때는 두 곳을 함께 바꿉니다.
+[theme]
+base = "light"
+primaryColor = "#1b7f4d"
+backgroundColor = "#ffffff"
+secondaryBackgroundColor = "#f3f5f7"
+textColor = "#1d232b"
+borderColor = "#dde1e6"
+font = "'Segoe UI', 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif"
+baseRadius = "0.5rem"

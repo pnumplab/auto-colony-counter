@@ -1,0 +1,683 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>콜로니 직접 세기</title>
+<style>
+  /* 색, 글꼴, 모서리는 앱의 테마(.streamlit/config.toml)와 같은 값입니다. 바꿀 때는 두 곳을 함께 바꿉니다. */
+  :root {
+    --bg: #ffffff;
+    --surface: #f3f5f7;
+    --line: #dde1e6;
+    --text: #1d232b;
+    --muted: #5c6675;
+    --accent: #1b7f4d;
+    --accent-dark: #166a40;
+    --accent-tint: #e4f2ea;
+    --radius: 8px;
+    /* 사진 뒤 바탕과 사진 위 표시의 색입니다. 사진이 어두워서 밝은 화면에서도 이 부분만 어둡게 둡니다. */
+    --stage: #16181c;
+    --mark-auto: #5fd068;
+    --mark-manual: #ffd84a;
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font: 15px/1.5 "Segoe UI", "Malgun Gothic", "Apple SD Gothic Neo", sans-serif;
+    display: grid;
+    grid-template-columns: 300px 1fr;
+    overflow: hidden;
+  }
+  /* 앱 안에 들어갈 때는 한 장의 판처럼 보이도록 테두리를 두릅니다. */
+  body.embedded { border: 1px solid var(--line); border-radius: 10px; }
+
+  button {
+    font: inherit;
+    color: var(--text);
+    background: var(--bg);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    min-height: 38px;
+    padding: 6px 12px;
+    cursor: pointer;
+    transition: border-color 0.12s, color 0.12s, background-color 0.12s;
+  }
+  button:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
+  button:active:not(:disabled) { background: var(--accent-tint); }
+  button:disabled { color: #a3abb7; background: var(--surface); cursor: default; }
+  button:focus-visible, li:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+  button.primary:hover:not(:disabled) { background: var(--accent-dark); border-color: var(--accent-dark); color: #fff; }
+
+  aside {
+    background: var(--surface);
+    border-right: 1px solid var(--line);
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+  .head { padding: 16px; border-bottom: 1px solid var(--line); }
+  h1 { font-size: 18px; font-weight: 700; margin: 0 0 12px; }
+  .head button { width: 100%; }
+  .note { color: var(--muted); font-size: 13px; margin: 10px 0 0; }
+  .legend { font-size: 13px; margin: 10px 0 0; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  /* 사진 위의 표시와 같은 모양으로 보이도록 어두운 바탕에 고리를 그립니다. */
+  .legend i {
+    width: 18px; height: 18px; border-radius: 50%; background: var(--stage);
+    display: inline-grid; place-items: center;
+  }
+  .legend i::after { content: ""; width: 10px; height: 10px; border-radius: 50%; border: 2px solid; }
+  .legend i.auto::after { border-color: var(--mark-auto); }
+  .legend i.manual { margin-left: 10px; }
+  .legend i.manual::after { border-color: var(--mark-manual); }
+
+  ul { list-style: none; margin: 0; padding: 8px; overflow-y: auto; flex: 1; min-height: 0; }
+  li {
+    display: grid;
+    grid-template-columns: 10px 1fr auto;
+    gap: 10px;
+    align-items: center;
+    padding: 8px 10px;
+    border: 1px solid transparent;
+    border-radius: var(--radius);
+    cursor: pointer;
+  }
+  li:hover { background: #e9ecf0; }
+  li.active { background: var(--bg); border-color: var(--line); }
+  .dot { width: 10px; height: 10px; border-radius: 50%; border: 2px solid #9aa3b0; }
+  li.done .dot { background: var(--accent); border-color: var(--accent); }
+  .name { min-width: 0; }
+  .name b { display: block; font-size: 14px; font-weight: 600; }
+  .name span { display: block; color: var(--muted); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .num { font-variant-numeric: tabular-nums; font-weight: 600; }
+
+  .foot { padding: 12px 16px 16px; border-top: 1px solid var(--line); display: grid; gap: 8px; }
+  .foot .row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  textarea {
+    width: 100%; height: 96px; resize: vertical;
+    background: var(--bg); color: var(--text);
+    border: 1px solid var(--line); border-radius: var(--radius); padding: 8px;
+    font: 13px/1.4 Consolas, monospace;
+  }
+  textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .status { color: var(--muted); font-size: 13px; min-height: 20px; margin: 0; }
+
+  main { position: relative; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+  .bar {
+    display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+    padding: 10px 16px; border-bottom: 1px solid var(--line); background: var(--bg);
+  }
+  .count { font-size: 30px; font-weight: 700; font-variant-numeric: tabular-nums; min-width: 96px; line-height: 1.1; }
+  .count small { font-size: 15px; font-weight: 400; color: var(--muted); margin-left: 4px; }
+  .title { flex: 1; min-width: 120px; color: var(--muted); font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .stage { position: relative; flex: 1; min-height: 0; background: var(--bg); }
+  .has-photo .stage { background: var(--stage); }
+  canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: crosshair; display: block; }
+  canvas.panning { cursor: grabbing; }
+
+  .empty {
+    position: absolute; inset: 0; display: grid; place-items: center; padding: 24px; text-align: center;
+  }
+  .empty div { max-width: 460px; }
+  .empty h2 { margin: 0 0 8px; font-size: 20px; font-weight: 700; }
+  .empty p { color: var(--muted); margin: 0 0 6px; }
+  .keys { margin: 16px 0 0; padding: 0; display: grid; gap: 4px; text-align: left; }
+  .keys div { display: grid; grid-template-columns: 150px 1fr; gap: 12px; color: var(--muted); font-size: 14px; }
+  .keys b { color: var(--text); font-weight: 600; }
+  .drop main::after {
+    content: "여기에 놓으세요"; position: absolute; inset: 12px; display: grid; place-items: center;
+    border: 2px dashed var(--accent); border-radius: 12px; background: rgba(255, 255, 255, 0.92);
+    color: var(--accent); font-size: 20px; pointer-events: none;
+  }
+
+  @media (max-width: 760px) {
+    body { grid-template-columns: 1fr; grid-template-rows: auto 1fr; overflow: auto; }
+    aside { border-right: 0; border-bottom: 1px solid var(--line); max-height: 45vh; }
+    main { min-height: 70vh; }
+    textarea { height: 64px; }
+  }
+</style>
+</head>
+<body>
+<aside>
+  <div class="head">
+    <h1 id="heading">콜로니 직접 세기</h1>
+    <button class="primary" id="open">사진 열기</button>
+    <input type="file" id="files" accept="image/*" multiple hidden>
+    <p class="note" id="note">사진은 이 컴퓨터 밖으로 나가지 않습니다. 찍은 표시는 자동 저장되어, 같은 사진을 다시 열면 그대로 나옵니다.</p>
+    <p class="legend" id="legend" hidden><i class="auto"></i>프로그램이 센 것 <i class="manual"></i>직접 추가한 것</p>
+  </div>
+  <ul id="list" aria-label="사진 목록"></ul>
+  <div class="foot">
+    <textarea id="result" readonly aria-label="센 결과" placeholder="센 결과가 여기에 나옵니다"></textarea>
+    <div class="row">
+      <button id="copy" disabled title="번호와 개수를 글자로 복사합니다">결과 복사</button>
+      <button id="table" disabled title="엑셀에서 열리는 표로 저장합니다">결과표 저장</button>
+    </div>
+    <button id="save" disabled title="찍은 자리를 저장합니다. 프로그램을 맞추는 데 씁니다">좌표 저장</button>
+    <p class="status" id="status" role="status"></p>
+  </div>
+</aside>
+
+<main>
+  <div class="bar">
+    <div class="count"><span id="count">0</span><small>개</small></div>
+    <div class="title" id="title">사진을 열어 주세요</div>
+    <button id="reset" hidden disabled title="이 사진을 프로그램이 센 상태로 되돌립니다">처음 상태로</button>
+    <button id="undo" disabled title="Ctrl+Z">되돌리기</button>
+    <button id="fit" disabled title="F">화면에 맞춤</button>
+    <button id="hide" disabled title="H를 누르고 있는 동안">표시 숨기기</button>
+    <button id="done" disabled title="Enter">다 셌음</button>
+    <button id="prev" disabled title="←">이전</button>
+    <button id="next" disabled title="→">다음</button>
+  </div>
+  <div class="stage">
+    <canvas id="canvas"></canvas>
+    <div class="empty" id="empty">
+      <div>
+        <h2>사진을 열거나 여기로 끌어다 놓으세요</h2>
+        <p>여러 장을 한 번에 열 수 있습니다.</p>
+        <div class="keys">
+          <div><b>클릭</b><span>콜로니에 표시를 찍습니다</span></div>
+          <div><b>표시를 다시 클릭</b><span>그 표시를 지웁니다</span></div>
+          <div><b>마우스 휠</b><span>확대 · 축소</span></div>
+          <div><b>누른 채 끌기</b><span>사진을 옮깁니다</span></div>
+          <div><b>Ctrl + Z</b><span>방금 한 것을 되돌립니다</span></div>
+          <div><b>← →</b><span>이전 · 다음 사진</span></div>
+          <div><b>H 누르고 있기</b><span>표시를 잠깐 숨깁니다</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</main>
+
+<!-- PRELOAD -->
+<script>
+"use strict";
+
+// 앱이 이 화면을 띄울 때는 사진과 프로그램이 센 자리를 여기에 넣어 줍니다. 파일을 직접 열면 비어 있습니다.
+const PRELOAD = window.PRELOAD || null;
+
+// 배지 모음 폴더의 사진 번호입니다. 파일 이름순으로 0번부터 매깁니다.
+const KNOWN = (() => {
+  const names = ["0.08977900_1501743448.jpg", "0.74927400_1619417897.jpg", "2015121717084018.jpg"];
+  for (const n of [5068, 5072, 5074, 5076, 5077, 5078, 5081, 5085, 5087, 5089, 5097, 5099, 5101, 5122, 5124,
+                   5128, 5130, 5162, 5165, 5173, 5187, 5190, 5199, 5203]) names.push(`IMG_${n}.JPG`);
+  names.push("KakaoTalk_20210226_164305023_01.jpg");
+  const series = (stamp, last, extra) => {
+    names.push(`KakaoTalk_20261104_${stamp}.jpg`);
+    for (let i = 1; i <= last; i++) {
+      const tag = String(i).padStart(2, "0");
+      if (extra === i) names.push(`KakaoTalk_20261104_${stamp}_${tag} (1).jpg`);
+      names.push(`KakaoTalk_20261104_${stamp}_${tag}.jpg`);
+    }
+  };
+  series("092327718", 29, 3);
+  series("092337373", 29);
+  series("092344625", 19);
+  return new Map(names.map((name, index) => [name, index]));
+})();
+
+const STORE = "colony-manual-count:v1:";
+const RING = 8;          // 표시의 화면상 반지름(px)
+const HIT = 12;          // 이 거리 안을 클릭하면 기존 표시를 지웁니다
+const DRAG = 5;          // 이보다 많이 움직이면 클릭이 아니라 끌기로 봅니다
+
+const $ = (id) => document.getElementById(id);
+const canvas = $("canvas");
+const ctx = canvas.getContext("2d");
+// 사진마다 {key, name, number, image, width, height, points, done, history, auto}를 둡니다.
+// points의 각 점은 [x, y]이고, 프로그램이 센 자리에서 온 점은 [x, y, 1]입니다. auto는 프로그램이 센 자리 전체입니다.
+const photos = [];
+let current = -1;
+let view = { scale: 1, x: 0, y: 0 };
+let hidden = false;
+
+function label(photo) {
+  return photo.number === undefined ? photo.name : `#${photo.number}`;
+}
+
+function load(key) {
+  try {
+    const saved = JSON.parse(localStorage.getItem(STORE + key));
+    if (saved && Array.isArray(saved.points)) return saved;
+  } catch (error) { /* 저장된 값이 깨졌으면 새로 시작합니다 */ }
+  return { points: [], done: false };
+}
+
+function persist(photo) {
+  try {
+    localStorage.setItem(STORE + photo.key, JSON.stringify({ points: photo.points, done: photo.done }));
+  } catch (error) {
+    say("자동 저장에 실패했습니다. 좌표 저장으로 따로 저장해 주세요.");
+  }
+}
+
+function say(text) {
+  $("status").textContent = text;
+}
+
+async function addFiles(fileList) {
+  const files = [...fileList].filter((file) => file.type.startsWith("image/"));
+  if (!files.length) return;
+  files.sort((a, b) => a.name.localeCompare(b.name));
+  let first = null;
+  let failed = 0;
+  for (const file of files) {
+    const key = `${file.name}:${file.size}`;
+    let photo = photos.find((item) => item.key === key);
+    if (!photo) {
+      let image;
+      try {
+        image = await createImageBitmap(file, { imageOrientation: "from-image" });
+      } catch (error) {
+        failed++;
+        continue;
+      }
+      const saved = load(key);
+      photo = {
+        key, name: file.name, number: KNOWN.get(file.name), image,
+        width: image.width, height: image.height,
+        points: saved.points, done: saved.done, history: [],
+      };
+      photos.push(photo);
+    }
+    first = first || photo;
+  }
+
+  // 번호가 있는 사진을 번호순으로 앞에 두고, 방금 연 것 중 첫 사진을 보여 줍니다.
+  const shown = first || photos[current];
+  photos.sort((a, b) => (a.number ?? 1e9) - (b.number ?? 1e9) || a.name.localeCompare(b.name));
+  if (shown) show(photos.indexOf(shown));
+  say(failed ? `${failed}장은 열 수 없었습니다.` : `${files.length}장을 열었습니다.`);
+}
+
+async function addPreloaded() {
+  $("heading").textContent = "직접 고치기";
+  document.body.classList.add("embedded");
+  $("open").hidden = true;
+  $("legend").hidden = false;
+  $("reset").hidden = false;
+  $("note").textContent = "프로그램이 센 자리에 표시가 찍혀 있습니다. 놓친 콜로니는 클릭해 추가하고, 잘못 찍힌 표시는 클릭해 지우세요. 고친 내용은 자동 저장됩니다.";
+
+  let restored = 0;
+  for (const item of PRELOAD.photos) {
+    const image = new Image();
+    image.src = item.src;
+    try {
+      await image.decode();
+    } catch (error) {
+      continue;
+    }
+    const key = `app:${item.name}:${image.naturalWidth}x${image.naturalHeight}`;
+    const auto = item.points.map(([x, y]) => [x, y, 1]);
+    const saved = localStorage.getItem(STORE + key) ? load(key) : null;
+    restored += Boolean(saved);
+    photos.push({
+      key, name: item.name, number: KNOWN.get(item.name), image,
+      width: image.naturalWidth, height: image.naturalHeight,
+      points: saved ? saved.points : auto.map((point) => point.slice()),
+      done: saved ? saved.done : false, history: [], auto,
+    });
+  }
+  show(0);
+  if (restored) say(`${restored}장은 전에 고친 표시를 불러왔습니다.`);
+}
+
+function show(index) {
+  if (index < 0 || index >= photos.length) return;
+  current = index;
+  fit();
+  refresh();
+}
+
+// 사용자가 확대하거나 옮기기 전까지는, 화면 크기가 바뀔 때마다 사진을 다시 화면에 맞춥니다.
+let moved = false;
+
+function fit() {
+  const photo = photos[current];
+  if (!photo) return;
+  moved = false;
+  const { width, height } = canvas.getBoundingClientRect();
+  const scale = Math.min(width / photo.width, height / photo.height) * 0.97;
+  view = { scale, x: (width - photo.width * scale) / 2, y: (height - photo.height * scale) / 2 };
+  draw();
+}
+
+function resize() {
+  const ratio = window.devicePixelRatio || 1;
+  const { width, height } = canvas.getBoundingClientRect();
+  canvas.width = Math.max(1, Math.round(width * ratio));
+  canvas.height = Math.max(1, Math.round(height * ratio));
+  if (moved) draw();
+  else fit();
+}
+
+function draw() {
+  const ratio = window.devicePixelRatio || 1;
+  ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  const photo = photos[current];
+  if (!photo) return;
+
+  ctx.imageSmoothingEnabled = view.scale < 2;
+  ctx.drawImage(photo.image, view.x, view.y, photo.width * view.scale, photo.height * view.scale);
+  if (hidden) return;
+
+  // 콜로니가 가려지지 않도록 속이 빈 고리로 그리고, 어떤 배경에서도 보이게 어두운 테두리를 두릅니다.
+  // 프로그램 결과를 고치는 중에는 직접 추가한 표시를 노란색으로 구분합니다.
+  const ring = (points, width, color) => {
+    ctx.beginPath();
+    for (const [px, py] of points) {
+      const x = view.x + px * view.scale;
+      const y = view.y + py * view.scale;
+      ctx.moveTo(x + RING, y);
+      ctx.arc(x, y, RING, 0, Math.PI * 2);
+    }
+    ctx.lineWidth = width;
+    ctx.strokeStyle = color;
+    ctx.stroke();
+  };
+  const manual = photo.auto ? photo.points.filter((point) => !point[2]) : [];
+  const rest = photo.auto ? photo.points.filter((point) => point[2]) : photo.points;
+  ring(photo.points, 4, "rgba(0, 0, 0, 0.75)");
+  ring(rest, 2, "#5fd068");
+  ring(manual, 2, "#ffd84a");
+}
+
+function refresh() {
+  const photo = photos[current];
+  $("empty").hidden = Boolean(photo);
+  document.body.classList.toggle("has-photo", Boolean(photo));
+  $("count").textContent = photo ? photo.points.length : 0;
+  const program = photo && photo.auto ? ` · 프로그램 ${photo.auto.length}개` : "";
+  $("title").textContent = photo
+    ? `${label(photo)} · ${photo.name} (${current + 1}/${photos.length})${program}`
+    : "사진을 열어 주세요";
+  $("undo").disabled = !photo || !photo.history.length;
+  $("reset").disabled = !photo || !photo.auto;
+  for (const id of ["fit", "hide", "done"]) $(id).disabled = !photo;
+  $("prev").disabled = current <= 0;
+  $("next").disabled = current < 0 || current >= photos.length - 1;
+  $("done").textContent = photo && photo.done ? "다시 세기" : "다 셌음";
+
+  const list = $("list");
+  list.replaceChildren(...photos.map((item, index) => {
+    const row = document.createElement("li");
+    row.tabIndex = 0;
+    row.className = (index === current ? "active " : "") + (item.done ? "done" : "");
+    row.title = item.done ? "다 센 사진" : "아직 세는 중";
+    const dot = document.createElement("span");
+    dot.className = "dot";
+    const name = document.createElement("div");
+    name.className = "name";
+    const head = document.createElement("b");
+    head.textContent = item.number === undefined ? item.name : `#${item.number}`;
+    const sub = document.createElement("span");
+    sub.textContent = item.name;
+    name.append(head, sub);
+    const count = document.createElement("span");
+    count.className = "num";
+    count.textContent = item.points.length;
+    row.append(dot, name, count);
+    row.addEventListener("click", () => show(index));
+    row.addEventListener("keydown", (event) => { if (event.key === "Enter" || event.key === " ") show(index); });
+    return row;
+  }));
+  list.querySelector(".active")?.scrollIntoView({ block: "nearest" });
+
+  // 한 번이라도 표시를 찍었거나 다 셌다고 한 사진만 결과에 넣습니다.
+  const counted = photos.filter((item) => item.points.length || item.done);
+  $("result").value = counted.map((item) => `${label(item)} ${item.points.length}`).join("\n");
+  $("copy").disabled = $("table").disabled = $("save").disabled = !counted.length;
+  draw();
+}
+
+function toImage(event) {
+  const box = canvas.getBoundingClientRect();
+  return [(event.clientX - box.left - view.x) / view.scale, (event.clientY - box.top - view.y) / view.scale];
+}
+
+function clickAt(event) {
+  const photo = photos[current];
+  if (!photo) return;
+  const [x, y] = toImage(event);
+  if (x < 0 || y < 0 || x >= photo.width || y >= photo.height) return;
+
+  let nearest = -1;
+  let best = HIT / view.scale;
+  photo.points.forEach(([px, py], index) => {
+    const distance = Math.hypot(px - x, py - y);
+    if (distance <= best) { best = distance; nearest = index; }
+  });
+
+  if (nearest >= 0) {
+    const [point] = photo.points.splice(nearest, 1);
+    photo.history.push({ removed: point, index: nearest });
+  } else {
+    photo.points.push([Math.round(x * 10) / 10, Math.round(y * 10) / 10]);
+    photo.history.push({ added: true });
+  }
+  persist(photo);
+  refresh();
+}
+
+function undo() {
+  const photo = photos[current];
+  const last = photo && photo.history.pop();
+  if (!last) return;
+  if (last.added) photo.points.pop();
+  else if (last.reset) { photo.points = last.reset; photo.done = last.done; }
+  else photo.points.splice(last.index, 0, last.removed);
+  persist(photo);
+  refresh();
+}
+
+// 이 사진을 프로그램이 센 상태로 돌립니다. 실수로 눌러도 되돌리기로 복구할 수 있습니다.
+function resetToProgram() {
+  const photo = photos[current];
+  if (!photo || !photo.auto) return;
+  photo.history.push({ reset: photo.points, done: photo.done });
+  photo.points = photo.auto.map((point) => point.slice());
+  photo.done = false;
+  persist(photo);
+  refresh();
+  say("프로그램이 센 상태로 돌렸습니다. 되돌리기로 복구할 수 있습니다.");
+}
+
+function zoomAt(clientX, clientY, factor) {
+  const photo = photos[current];
+  if (!photo) return;
+  const box = canvas.getBoundingClientRect();
+  const least = Math.min(box.width / photo.width, box.height / photo.height) * 0.5;
+  const scale = Math.min(40, Math.max(least, view.scale * factor));
+  const x = clientX - box.left;
+  const y = clientY - box.top;
+  view.x = x - (x - view.x) * (scale / view.scale);
+  view.y = y - (y - view.y) * (scale / view.scale);
+  view.scale = scale;
+  moved = true;
+  draw();
+}
+
+// 마우스, 펜, 손가락을 같은 방식으로 처리합니다. 손가락 두 개는 확대 · 축소입니다.
+const pointers = new Map();
+let gesture = null;
+
+canvas.addEventListener("pointerdown", (event) => {
+  if (!photos[current]) return;
+  canvas.setPointerCapture(event.pointerId);
+  pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+  if (pointers.size === 1) {
+    gesture = { startX: event.clientX, startY: event.clientY, viewX: view.x, viewY: view.y, moved: false, pinch: 0 };
+  } else if (pointers.size === 2) {
+    const [a, b] = [...pointers.values()];
+    gesture.pinch = Math.hypot(a.x - b.x, a.y - b.y);
+    gesture.moved = true;
+  }
+});
+
+canvas.addEventListener("pointermove", (event) => {
+  if (!pointers.has(event.pointerId) || !gesture) return;
+  pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+  if (pointers.size === 2) {
+    const [a, b] = [...pointers.values()];
+    const spread = Math.hypot(a.x - b.x, a.y - b.y);
+    if (gesture.pinch > 0) zoomAt((a.x + b.x) / 2, (a.y + b.y) / 2, spread / gesture.pinch);
+    gesture.pinch = spread;
+    return;
+  }
+  const dx = event.clientX - gesture.startX;
+  const dy = event.clientY - gesture.startY;
+  if (!gesture.moved && Math.hypot(dx, dy) > DRAG) {
+    gesture.moved = true;
+    canvas.classList.add("panning");
+  }
+  if (gesture.moved && !gesture.pinch) {
+    view.x = gesture.viewX + dx;
+    view.y = gesture.viewY + dy;
+    moved = true;
+    draw();
+  }
+});
+
+function release(event) {
+  if (!pointers.has(event.pointerId)) return;
+  pointers.delete(event.pointerId);
+  if (pointers.size) return;
+  canvas.classList.remove("panning");
+  const wasClick = gesture && !gesture.moved && event.type === "pointerup" && event.button === 0;
+  gesture = null;
+  if (wasClick) clickAt(event);
+}
+canvas.addEventListener("pointerup", release);
+canvas.addEventListener("pointercancel", release);
+
+canvas.addEventListener("wheel", (event) => {
+  event.preventDefault();
+  zoomAt(event.clientX, event.clientY, Math.exp(-event.deltaY * 0.0015));
+}, { passive: false });
+
+function setHidden(value) {
+  if (hidden === value) return;
+  hidden = value;
+  draw();
+}
+
+function toggleDone() {
+  const photo = photos[current];
+  if (!photo) return;
+  photo.done = !photo.done;
+  persist(photo);
+  if (photo.done && current < photos.length - 1) show(current + 1);
+  else refresh();
+}
+
+$("open").addEventListener("click", () => $("files").click());
+$("files").addEventListener("change", (event) => { addFiles(event.target.files); event.target.value = ""; });
+$("undo").addEventListener("click", undo);
+$("reset").addEventListener("click", resetToProgram);
+$("fit").addEventListener("click", fit);
+$("done").addEventListener("click", toggleDone);
+$("prev").addEventListener("click", () => show(current - 1));
+$("next").addEventListener("click", () => show(current + 1));
+$("hide").addEventListener("pointerdown", () => setHidden(true));
+for (const type of ["pointerup", "pointerleave", "pointercancel"]) $("hide").addEventListener(type, () => setHidden(false));
+
+$("copy").addEventListener("click", async () => {
+  const text = $("result").value;
+  try {
+    await navigator.clipboard.writeText(text);
+  } catch (error) {
+    $("result").select();
+    document.execCommand("copy");
+  }
+  say("결과를 복사했습니다. 그대로 붙여 넣어 주세요.");
+});
+
+function download(name, text, type) {
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(new Blob([text], { type }));
+  link.download = name;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+}
+
+// 엑셀에서 바로 열리는 표입니다. 프로그램 결과를 고치는 중이면 프로그램이 센 수도 함께 넣습니다.
+function resultTable() {
+  const counted = photos.filter((photo) => photo.points.length || photo.done);
+  const cell = (value) => {
+    let text = String(value ?? "");
+    // 엑셀은 =, +, -, @로 시작하는 칸을 수식으로 읽으므로 작은따옴표를 붙입니다.
+    if (/^[=+\-@]/.test(text)) text = "'" + text;
+    return /[",\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
+  };
+  const head = PRELOAD
+    ? ["파일", "번호", "프로그램이 센 수", "고친 뒤 콜로니 수", "다 셌음"]
+    : ["파일", "번호", "콜로니 수", "다 셌음"];
+  const rows = counted.map((photo) => {
+    const number = photo.number === undefined ? "" : photo.number;
+    const done = photo.done ? "O" : "";
+    return PRELOAD
+      ? [photo.name, number, photo.auto ? photo.auto.length : "", photo.points.length, done]
+      : [photo.name, number, photo.points.length, done];
+  });
+  return [head, ...rows].map((row) => row.map(cell).join(",")).join("\r\n") + "\r\n";
+}
+
+$("table").addEventListener("click", () => {
+  // 맨 앞의 BOM은 엑셀이 한글을 깨뜨리지 않게 합니다.
+  download("직접센결과표.csv", "\ufeff" + resultTable(), "text/csv");
+  say("직접센결과표.csv로 저장했습니다.");
+});
+
+$("save").addEventListener("click", () => {
+  const counted = photos.filter((photo) => photo.points.length || photo.done);
+  // space는 좌표의 기준입니다. 앱이 띄운 화면의 사진은 앱이 줄이고 돌린 것이라 원본과 좌표가 다릅니다.
+  const data = {
+    version: 1,
+    space: PRELOAD ? "processed" : "original",
+    photos: counted.map((photo) => ({
+      file: photo.name, number: photo.number ?? null, width: photo.width, height: photo.height,
+      done: photo.done, count: photo.points.length, program: photo.auto ? photo.auto.length : null,
+      points: photo.points,
+    })),
+  };
+  download("직접센결과.json", JSON.stringify(data), "application/json");
+  say("직접센결과.json으로 저장했습니다.");
+});
+
+window.addEventListener("keydown", (event) => {
+  if (event.target.tagName === "TEXTAREA") return;
+  if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "z") { event.preventDefault(); undo(); }
+  else if (event.key === "ArrowLeft") show(current - 1);
+  else if (event.key === "ArrowRight") show(current + 1);
+  else if (event.key.toLowerCase() === "f") fit();
+  else if (event.key.toLowerCase() === "h") setHidden(true);
+  else if (event.key === "Enter" && event.target.tagName !== "BUTTON" && event.target.tagName !== "LI") toggleDone();
+});
+window.addEventListener("keyup", (event) => { if (event.key.toLowerCase() === "h") setHidden(false); });
+window.addEventListener("blur", () => setHidden(false));
+
+// 앱이 띄운 화면에서는 사진을 앱에서 올리므로 끌어다 놓기를 받지 않습니다.
+window.addEventListener("dragover", (event) => {
+  event.preventDefault();
+  if (!PRELOAD) document.body.classList.add("drop");
+});
+window.addEventListener("dragleave", (event) => { if (!event.relatedTarget) document.body.classList.remove("drop"); });
+window.addEventListener("drop", (event) => {
+  event.preventDefault();
+  document.body.classList.remove("drop");
+  if (!PRELOAD) addFiles(event.dataTransfer.files);
+});
+
+new ResizeObserver(resize).observe(canvas);
+refresh();
+if (PRELOAD) addPreloaded();
+</script>
+</body>
+</html>

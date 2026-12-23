@@ -1,0 +1,2 @@
+# 배치 파일은 줄 끝이 CRLF가 아니면 Windows에서 제대로 실행되지 않습니다.
+*.bat text eol=crlf
